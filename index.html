@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Daily Tracker</title>
+    <style>
+        :root {
+            --bg-color: #f8f9fa;
+            --header-bg: #ffffff;
+            --accent-orange: #ffdab9;
+            --accent-green: #90ee90;
+            --accent-yellow: #ffff00;
+            --border-color: #dee2e6;
+        }
+
+        body {
+            font-family: 'Segoe UI', Roboto, sans-serif;
+            background-color: var(--bg-color);
+            margin: 0;
+            padding: 10px;
+            color: #333;
+        }
+
+        .container {
+            max-width: 600px;
+            margin: 0 auto;
+            background: white;
+            padding: 15px;
+            border-radius: 12px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+
+        h2 { text-align: center; font-size: 1.2rem; margin-bottom: 20px; }
+
+        /* Input Form */
+        .input-group {
+            display: grid;
+            gap: 10px;
+            margin-bottom: 20px;
+            padding: 15px;
+            background: #f1f3f5;
+            border-radius: 8px;
+        }
+
+        input, button, textarea {
+            padding: 10px;
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            font-size: 1rem;
+        }
+
+        button {
+            background-color: #212529;
+            color: white;
+            cursor: pointer;
+            border: none;
+        }
+
+        /* The Table/List */
+        .task-card {
+            border: 1px solid var(--border-color);
+            margin-bottom: 15px;
+            border-radius: 8px;
+            overflow: hidden;
+        }
+
+        .task-header {
+            background: var(--accent-orange);
+            padding: 10px;
+            font-weight: bold;
+            display: flex;
+            justify-content: space-between;
+        }
+
+        .grid-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            text-align: center;
+            border-top: 1px solid var(--border-color);
+        }
+
+        .grid-cell {
+            padding: 8px;
+            font-size: 0.85rem;
+        }
+
+        .actual-input {
+            width: 50px;
+            text-align: center;
+            background: var(--accent-yellow);
+        }
+
+        .actual-input.filled { background: var(--accent-green); }
+
+        .comment-section { margin-top: 20px; }
+        textarea { width: 100%; box-sizing: border-box; height: 80px; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2 id="currentDate">Четверг | 22.01.2026</h2>
+
+    <div class="input-group">
+        <input type="text" id="taskName" placeholder="Новое дело...">
+        <div style="display: flex; gap: 10px;">
+            <input type="number" id="prePleasure" placeholder="Прогноз 😊/10" min="0" max="10">
+            <input type="number" id="preSatisfy" placeholder="Прогноз 👍/10" min="0" max="10">
+        </div>
+        <button onclick="addTask()">Добавить задачу</button>
+    </div>
+
+    <div id="taskList"></div>
+
+    <div class="comment-section">
+        <p>Comment:</p>
+        <textarea id="dailyComment" placeholder="Day was going good until..." oninput="saveData()"></textarea>
+    </div>
+</div>
+
+<script>
+    let tasks = JSON.parse(localStorage.getItem('myTrackerTasks')) || [];
+    
+    // Set Date
+    const options = { weekday: 'long', year: 'numeric', month: '2-digit', day: '2-digit' };
+    document.getElementById('currentDate').innerText = new Date().toLocaleDateString('ru-RU', options);
+
+    function addTask() {
+        const name = document.getElementById('taskName').value;
+        const preP = document.getElementById('prePleasure').value;
+        const preS = document.getElementById('preSatisfy').value;
+
+        if (!name) return;
+
+        const task = {
+            id: Date.now(),
+            name,
+            preP,
+            preS,
+            actP: '',
+            actS: ''
+        };
+
+        tasks.push(task);
+        document.getElementById('taskName').value = '';
+        render();
+    }
+
+    function updateActual(id, field, value) {
+        const task = tasks.find(t => t.id === id);
+        task[field] = value;
+        render();
+    }
+
+    function render() {
+        const list = document.getElementById('taskList');
+        list.innerHTML = '';
+        
+        tasks.forEach(task => {
+            const div = document.createElement('div');
+            div.className = 'task-card';
+            div.innerHTML = `
+                <div class="task-header" style="background: ${task.actP && task.actS ? '#90ee90' : '#ffdab9'}">
+                    <span>${task.name}</span>
+                    <span onclick="deleteTask(${task.id})" style="cursor:pointer">✕</span>
+                </div>
+                <div class="grid-row">
+                    <div class="grid-cell">Прогноз 😊: ${task.preP}</div>
+                    <div class="grid-cell">Прогноз 👍: ${task.preS}</div>
+                </div>
+                <div class="grid-row">
+                    <div class="grid-cell">Факт 😊: <input type="number" class="actual-input ${task.actP ? 'filled' : ''}" value="${task.actP}" onchange="updateActual(${task.id}, 'actP', this.value)"></div>
+                    <div class="grid-cell">Факт 👍: <input type="number" class="actual-input ${task.actS ? 'filled' : ''}" value="${task.actS}" onchange="updateActual(${task.id}, 'actS', this.value)"></div>
+                </div>
+            `;
+            list.appendChild(div);
+        });
+        saveData();
+    }
+
+    function deleteTask(id) {
+        tasks = tasks.filter(t => t.id !== id);
+        render();
+    }
+
+    function saveData() {
+        localStorage.setItem('myTrackerTasks', JSON.stringify(tasks));
+        localStorage.setItem('myTrackerComment', document.getElementById('dailyComment').value);
+    }
+
+    // Load initial data
+    document.getElementById('dailyComment').value = localStorage.getItem('myTrackerComment') || '';
+    render();
+</script>
+
+</body>
+</html>
